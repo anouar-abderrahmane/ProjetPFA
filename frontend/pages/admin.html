@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Admin — Tickets</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/components.css">
+</head>
+<body>
+
+<nav class="nav">
+  <span class="nav-brand">🎫 Tickets INTER KAM — Admin</span>
+  <div class="nav-user">
+    <span id="nav-username"></span>
+    <button class="btn-logout" onclick="logout()">Déconnexion</button>
+  </div>
+</nav>
+
+<main class="page">
+  <div class="page-header">
+    <h1>Tableau de bord</h1>
+    <button class="btn btn-outline" onclick="loadAll()">↻ Actualiser</button>
+  </div>
+
+  <!-- Statistiques -->
+  <div class="stats-grid" id="stats-grid">
+    <div class="stat-card"><div class="stat-value" id="s-total">—</div><div class="stat-label">Total tickets</div></div>
+    <div class="stat-card"><div class="stat-value" id="s-open">—</div><div class="stat-label">Ouverts</div></div>
+    <div class="stat-card"><div class="stat-value" id="s-inprogress">—</div><div class="stat-label">En cours</div></div>
+    <div class="stat-card"><div class="stat-value" id="s-resolved">—</div><div class="stat-label">Résolus</div></div>
+    <div class="stat-card"><div class="stat-value" id="s-users">—</div><div class="stat-label">Utilisateurs</div></div>
+  </div>
+
+  <!-- Onglets -->
+  <div class="tabs" style="margin-bottom:20px">
+    <button class="tab-btn active" onclick="showSection('tickets')">Tickets</button>
+    <button class="tab-btn"       onclick="showSection('users')">Utilisateurs</button>
+    <button class="tab-btn"       onclick="showSection('audit')">Journal d'audit</button>
+  </div>
+
+  <!-- Section Tickets -->
+  <div id="section-tickets">
+    <div class="card">
+      <div class="filters">
+        <select id="filter-status" onchange="filterTickets()">
+          <option value="">Tous les statuts</option>
+          <option value="open">Ouvert</option>
+          <option value="in_progress">En cours</option>
+          <option value="resolved">Résolu</option>
+          <option value="closed">Fermé</option>
+        </select>
+        <select id="filter-priority" onchange="filterTickets()">
+          <option value="">Toutes les priorités</option>
+          <option value="critical">Critique</option>
+          <option value="high">Élevé</option>
+          <option value="medium">Moyen</option>
+          <option value="low">Faible</option>
+        </select>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>#</th><th>Titre</th><th>Priorité</th><th>Statut</th><th>Créé par</th><th>Date</th><th>Actions</th></tr></thead>
+          <tbody id="tickets-body"><tr><td colspan="7" style="text-align:center;padding:24px;color:#94a3b8">Chargement…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section Utilisateurs -->
+  <div id="section-users" style="display:none">
+    <div class="card">
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>#</th><th>Nom</th><th>Email</th><th>Rôle</th><th>Statut</th><th>Créé le</th><th>Actions</th></tr></thead>
+          <tbody id="users-body"><tr><td colspan="7" style="text-align:center;padding:24px;color:#94a3b8">Chargement…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section Audit -->
+  <div id="section-audit" style="display:none">
+    <div class="card">
+      <div class="card-header">20 dernières actions</div>
+      <div class="audit-list" id="audit-list"><p style="padding:16px;color:#94a3b8">Chargement…</p></div>
+    </div>
+  </div>
+</main>
+
+<script src="../js/auth.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/utils.js"></script>
+<script>
+  if (!requireAdminAuth()) throw new Error('Accès refusé');
+
+  let allTickets = [], allUsers = [];
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    try {
+      const me = await api.get('/auth/me');
+      document.getElementById('nav-username').textContent = me.full_name;
+    } catch { /* silencieux */ }
+    loadAll();
+  });
+
+  async function loadAll() {
+    try {
+      const [dash, tickets, users] = await Promise.all([
+        api.get('/admin/dashboard'),
+        api.get('/tickets/'),
+        api.get('/users/'),
+      ]);
+      renderStats(dash);
+      allTickets = tickets; renderTickets(tickets);
+      allUsers   = users;   renderUsers(users);
+      renderAudit(dash.recent_activity);
+    } catch (err) { showError(err.message); }
+  }
+
+  function renderStats(dash) {
+    document.getElementById('s-total').textContent      = dash.tickets.total;
+    document.getElementById('s-open').textContent       = dash.tickets.open;
+    document.getElementById('s-inprogress').textContent = dash.tickets.in_progress;
+    document.getElementById('s-resolved').textContent   = dash.tickets.resolved;
+    document.getElementById('s-users').textContent      = dash.users.active;
+  }
+
+  function renderTickets(tickets) {
+    const tbody = document.getElementById('tickets-body');
+    if (!tickets.length) {
+      tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><strong>Aucun ticket</strong></div></td></tr>';
+      return;
+    }
+    tbody.innerHTML = tickets.map(t => `
+      <tr>
+        <td>#${t.id}</td>
+        <td><a href="ticket-detail.html?id=${t.id}">${escapeHtml(t.title)}</a></td>
+        <td>${priorityBadge(t.priority)}</td>
+        <td>${statusBadge(t.status)}</td>
+        <td>#${t.created_by_id}</td>
+        <td>${formatDate(t.created_at)}</td>
+        <td>
+          <a href="ticket-form.html?id=${t.id}" class="btn btn-outline btn-sm">Éditer</a>
+          <button class="btn btn-danger btn-sm" onclick="deleteTicket(${t.id})">Suppr.</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  function renderUsers(users) {
+    const tbody = document.getElementById('users-body');
+    tbody.innerHTML = users.map(u => `
+      <tr>
+        <td>#${u.id}</td>
+        <td>${escapeHtml(u.full_name)}</td>
+        <td>${escapeHtml(u.email)}</td>
+        <td><span class="badge ${u.role==='admin'?'badge-in_progress':'badge-closed'}">${u.role}</span></td>
+        <td><span class="badge ${u.is_active?'badge-resolved':'badge-closed'}">${u.is_active?'Actif':'Inactif'}</span></td>
+        <td>${formatDate(u.created_at)}</td>
+        <td>
+          ${u.role!=='admin'
+            ? `<button class="btn btn-outline btn-sm" onclick="promoteUser(${u.id})">→ Admin</button>`
+            : ''}
+          ${u.is_active
+            ? `<button class="btn btn-danger btn-sm" onclick="deactivateUser(${u.id})">Désactiver</button>`
+            : ''}
+        </td>
+      </tr>`).join('');
+  }
+
+  function renderAudit(logs) {
+    const el = document.getElementById('audit-list');
+    if (!logs.length) { el.innerHTML = '<p style="padding:16px;color:#94a3b8">Aucune activité.</p>'; return; }
+    el.innerHTML = logs.map(l => `
+      <div class="audit-item">
+        <span><span class="audit-action">${escapeHtml(l.action)}</span>
+          ${l.entity_type ? ` — ${l.entity_type} #${l.entity_id}` : ''}
+          ${l.user_id ? ` par user #${l.user_id}` : ''}</span>
+        <span class="audit-time">${formatDate(l.timestamp)}</span>
+      </div>`).join('');
+  }
+
+  function filterTickets() {
+    const status   = document.getElementById('filter-status').value;
+    const priority = document.getElementById('filter-priority').value;
+    const filtered = allTickets.filter(t =>
+      (!status   || t.status   === status) &&
+      (!priority || t.priority === priority)
+    );
+    renderTickets(filtered);
+  }
+
+  function showSection(name) {
+    ['tickets','users','audit'].forEach(s => {
+      document.getElementById(`section-${s}`).style.display = s === name ? '' : 'none';
+    });
+    document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+      btn.classList.toggle('active', ['tickets','users','audit'][i] === name);
+    });
+  }
+
+  async function deleteTicket(id) {
+    if (!confirm('Supprimer ce ticket ?')) return;
+    try { await api.delete(`/tickets/${id}`); loadAll(); } catch (err) { showError(err.message); }
+  }
+
+  async function promoteUser(id) {
+    if (!confirm('Promouvoir cet utilisateur en administrateur ?')) return;
+    try { await api.patch(`/users/${id}`, { role: 'admin' }); loadAll(); } catch (err) { showError(err.message); }
+  }
+
+  async function deactivateUser(id) {
+    if (!confirm('Désactiver ce compte ?')) return;
+    try { await api.delete(`/users/${id}`); loadAll(); } catch (err) { showError(err.message); }
+  }
+</script>
+</body>
+</html>

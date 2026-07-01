@@ -1,0 +1,20 @@
+# Backend framework
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+
+# Base de données
+sqlalchemy==2.0.35
+
+# Authentification
+PyJWT==2.9.0
+bcrypt==5.0.0
+python-multipart==0.0.12
+
+# Configuration
+pydantic-settings==2.5.2
+pydantic[email]==2.9.2
+python-dotenv==1.0.1
+
+# Tests
+httpx==0.27.2
+pytest==8.3.3

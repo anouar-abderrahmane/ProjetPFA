@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ticket — Formulaire</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/components.css">
+</head>
+<body>
+
+<nav class="nav">
+  <span class="nav-brand">🎫 Tickets INTER KAM</span>
+  <div class="nav-user">
+    <span id="nav-username"></span>
+    <button class="btn-logout" onclick="logout()">Déconnexion</button>
+  </div>
+</nav>
+
+<main class="page">
+  <div class="breadcrumb">
+    <a href="dashboard.html">← Retour au dashboard</a>
+  </div>
+
+  <div class="page-header">
+    <h1 id="form-title">Nouveau ticket</h1>
+  </div>
+
+  <div class="card" style="max-width:640px">
+    <div style="padding:24px">
+      <form id="ticket-form" onsubmit="handleSubmit(event)">
+
+        <div class="form-group">
+          <label class="form-label" for="title">Titre <span style="color:var(--danger)">*</span></label>
+          <input class="form-control" type="text" id="title" maxlength="255"
+                 placeholder="Décrivez brièvement votre demande" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="description">Description <span style="color:var(--danger)">*</span></label>
+          <textarea class="form-control" id="description" rows="5"
+                    placeholder="Expliquez le problème ou la demande en détail…" required></textarea>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="form-group">
+            <label class="form-label" for="priority">Priorité</label>
+            <select class="form-control" id="priority">
+              <option value="low">Faible</option>
+              <option value="medium" selected>Moyen</option>
+              <option value="high">Élevé</option>
+              <option value="critical">Critique</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="category">Catégorie</label>
+            <input class="form-control" type="text" id="category"
+                   placeholder="ex: IT, RH, Matériel…" maxlength="100">
+          </div>
+        </div>
+
+        <!-- Champ statut visible uniquement pour les admins en mode édition -->
+        <div class="form-group" id="status-group" style="display:none">
+          <label class="form-label" for="status">Statut</label>
+          <select class="form-control" id="status">
+            <option value="open">Ouvert</option>
+            <option value="in_progress">En cours</option>
+            <option value="resolved">Résolu</option>
+            <option value="closed">Fermé</option>
+          </select>
+        </div>
+
+        <div style="display:flex;gap:12px;margin-top:8px">
+          <button class="btn btn-primary" type="submit" id="btn-submit" data-label="Enregistrer">
+            Enregistrer
+          </button>
+          <a href="dashboard.html" class="btn btn-outline">Annuler</a>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</main>
+
+<script src="../js/auth.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/utils.js"></script>
+<script>
+  if (!requireAuth()) throw new Error('Non authentifié');
+
+  const ticketId = getUrlParam('id');
+  const editMode = !!ticketId;
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    try {
+      const me = await api.get('/auth/me');
+      document.getElementById('nav-username').textContent = me.full_name;
+    } catch { /* silencieux */ }
+
+    if (editMode) {
+      document.getElementById('form-title').textContent = 'Modifier le ticket #' + ticketId;
+      document.getElementById('btn-submit').textContent = 'Mettre à jour';
+      document.getElementById('btn-submit').dataset.label = 'Mettre à jour';
+      await loadTicket();
+      if (isAdmin()) document.getElementById('status-group').style.display = '';
+    }
+  });
+
+  async function loadTicket() {
+    try {
+      const t = await api.get(`/tickets/${ticketId}`);
+      document.getElementById('title').value       = t.title;
+      document.getElementById('description').value = t.description;
+      document.getElementById('priority').value    = t.priority;
+      document.getElementById('category').value    = t.category || '';
+      document.getElementById('status').value      = t.status;
+    } catch (err) { showError(err.message); }
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-submit');
+    setLoading(btn, true);
+
+    const payload = {
+      title:       document.getElementById('title').value.trim(),
+      description: document.getElementById('description').value.trim(),
+      priority:    document.getElementById('priority').value,
+      category:    document.getElementById('category').value.trim() || null,
+    };
+    if (editMode && isAdmin()) {
+      payload.status = document.getElementById('status').value;
+    }
+
+    try {
+      if (editMode) {
+        await api.patch(`/tickets/${ticketId}`, payload);
+        showSuccess('Ticket mis à jour.');
+      } else {
+        const t = await api.post('/tickets/', payload);
+        showSuccess('Ticket créé avec succès.');
+        setTimeout(() => window.location.href = `ticket-detail.html?id=${t.id}`, 1000);
+        return;
+      }
+      setTimeout(() => window.location.href = `ticket-detail.html?id=${ticketId}`, 1000);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setLoading(btn, false);
+    }
+  }
+</script>
+</body>
+</html>

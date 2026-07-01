@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connexion — Tickets INTER KAM</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/components.css">
+</head>
+<body>
+<div class="login-wrapper">
+  <div class="login-card">
+    <h1>🎫 Tickets INTER KAM</h1>
+    <p>Système de gestion des demandes internes</p>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">Connexion</button>
+      <button class="tab-btn"        id="tab-register" onclick="switchTab('register')">Inscription</button>
+    </div>
+
+    <!-- Formulaire de connexion -->
+    <form id="form-login" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label class="form-label" for="login-email">Email</label>
+        <input class="form-control" type="email" id="login-email" placeholder="nom@entreprise.com" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="login-password">Mot de passe</label>
+        <input class="form-control" type="password" id="login-password" placeholder="••••••••" required>
+      </div>
+      <button class="btn btn-primary btn-full" type="submit" id="btn-login" data-label="Se connecter">
+        Se connecter
+      </button>
+    </form>
+
+    <!-- Formulaire d'inscription (masqué par défaut) -->
+    <form id="form-register" style="display:none" onsubmit="handleRegister(event)">
+      <div class="form-group">
+        <label class="form-label" for="reg-name">Nom complet</label>
+        <input class="form-control" type="text" id="reg-name" placeholder="Prénom Nom" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="reg-email">Email</label>
+        <input class="form-control" type="email" id="reg-email" placeholder="nom@entreprise.com" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="reg-password">Mot de passe</label>
+        <input class="form-control" type="password" id="reg-password" placeholder="Min. 8 caractères, 1 chiffre" required>
+      </div>
+      <button class="btn btn-primary btn-full" type="submit" id="btn-register" data-label="Créer mon compte">
+        Créer mon compte
+      </button>
+    </form>
+  </div>
+</div>
+
+<script src="../js/auth.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/utils.js"></script>
+<script>
+  // Rediriger si déjà connecté
+  if (isLoggedIn()) {
+    window.location.href = isAdmin() ? 'admin.html' : 'dashboard.html';
+  }
+
+  function switchTab(tab) {
+    document.getElementById('form-login').style.display    = tab === 'login'    ? '' : 'none';
+    document.getElementById('form-register').style.display = tab === 'register' ? '' : 'none';
+    document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+    document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+    const existing = document.querySelector('.alert');
+    if (existing) existing.remove();
+  }
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-login');
+    setLoading(btn, true);
+    try {
+      const data = await api.post('/auth/login', {
+        email:    document.getElementById('login-email').value.trim(),
+        password: document.getElementById('login-password').value,
+      });
+      saveToken(data.access_token);
+      window.location.href = isAdmin() ? 'admin.html' : 'dashboard.html';
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setLoading(btn, false);
+    }
+  }
+
+  async function handleRegister(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-register');
+    setLoading(btn, true);
+    try {
+      await api.post('/auth/register', {
+        full_name: document.getElementById('reg-name').value.trim(),
+        email:     document.getElementById('reg-email').value.trim(),
+        password:  document.getElementById('reg-password').value,
+      });
+      showSuccess('Compte créé ! Vous pouvez maintenant vous connecter.');
+      switchTab('login');
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setLoading(btn, false);
+    }
+  }
+</script>
+</body>
+</html>

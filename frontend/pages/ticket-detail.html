@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Détail du ticket</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/components.css">
+</head>
+<body>
+
+<nav class="nav">
+  <span class="nav-brand">🎫 Tickets INTER KAM</span>
+  <div class="nav-user">
+    <span id="nav-username"></span>
+    <button class="btn-logout" onclick="logout()">Déconnexion</button>
+  </div>
+</nav>
+
+<main class="page">
+  <div class="breadcrumb">
+    <a id="back-link" href="dashboard.html">← Retour</a>
+  </div>
+
+  <div id="ticket-content">
+    <p style="color:#94a3b8">Chargement du ticket…</p>
+  </div>
+</main>
+
+<script src="../js/auth.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/utils.js"></script>
+<script>
+  if (!requireAuth()) throw new Error('Non authentifié');
+
+  const ticketId = getUrlParam('id');
+  if (!ticketId) window.location.href = isAdmin() ? 'admin.html' : 'dashboard.html';
+
+  if (isAdmin()) document.getElementById('back-link').href = 'admin.html';
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    try {
+      const me = await api.get('/auth/me');
+      document.getElementById('nav-username').textContent = me.full_name;
+    } catch { /* silencieux */ }
+    loadTicket();
+  });
+
+  async function loadTicket() {
+    try {
+      const t = await api.get(`/tickets/${ticketId}`);
+      renderTicket(t);
+    } catch (err) {
+      document.getElementById('ticket-content').innerHTML =
+        `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function renderTicket(t) {
+    const canEdit = isAdmin() || true; // le propriétaire peut modifier
+    document.title = `#${t.id} — ${t.title}`;
+    document.getElementById('ticket-content').innerHTML = `
+      <div class="page-header">
+        <h1>#${t.id} — ${escapeHtml(t.title)}</h1>
+        <div style="display:flex;gap:8px">
+          <a href="ticket-form.html?id=${t.id}" class="btn btn-outline">Modifier</a>
+          ${isAdmin() ? `<button class="btn btn-danger" onclick="deleteTicket(${t.id})">Supprimer</button>` : ''}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Informations</div>
+        <div class="detail-grid">
+          <div class="detail-item">
+            <label>Statut</label>
+            <span>${statusBadge(t.status)}</span>
+          </div>
+          <div class="detail-item">
+            <label>Priorité</label>
+            <span>${priorityBadge(t.priority)}</span>
+          </div>
+          <div class="detail-item">
+            <label>Catégorie</label>
+            <span>${escapeHtml(t.category || '—')}</span>
+          </div>
+          <div class="detail-item">
+            <label>Assigné à</label>
+            <span>${t.assigned_to_id ? 'Utilisateur #' + t.assigned_to_id : 'Non assigné'}</span>
+          </div>
+          <div class="detail-item">
+            <label>Créé le</label>
+            <span>${formatDate(t.created_at)}</span>
+          </div>
+          <div class="detail-item">
+            <label>Dernière mise à jour</label>
+            <span>${formatDate(t.updated_at)}</span>
+          </div>
+        </div>
+        <div class="detail-description">
+          <label>Description</label>
+          <p>${escapeHtml(t.description)}</p>
+        </div>
+      </div>
+
+      ${isAdmin() ? renderAdminActions(t) : ''}
+    `;
+  }
+
+  function renderAdminActions(t) {
+    return `
+      <div class="card">
+        <div class="card-header">Actions administrateur</div>
+        <div style="padding:20px;display:flex;gap:12px;flex-wrap:wrap">
+          <select id="new-status" class="form-control" style="width:auto">
+            <option value="open"        ${t.status==='open'        ?'selected':''}>Ouvert</option>
+            <option value="in_progress" ${t.status==='in_progress' ?'selected':''}>En cours</option>
+            <option value="resolved"    ${t.status==='resolved'    ?'selected':''}>Résolu</option>
+            <option value="closed"      ${t.status==='closed'      ?'selected':''}>Fermé</option>
+          </select>
+          <button class="btn btn-success" onclick="changeStatus(${t.id})">Changer le statut</button>
+        </div>
+      </div>`;
+  }
+
+  async function changeStatus(id) {
+    const status = document.getElementById('new-status').value;
+    try {
+      await api.patch(`/tickets/${id}`, { status });
+      showSuccess('Statut mis à jour.');
+      loadTicket();
+    } catch (err) { showError(err.message); }
+  }
+
+  async function deleteTicket(id) {
+    if (!confirm('Supprimer ce ticket définitivement ?')) return;
+    try {
+      await api.delete(`/tickets/${id}`);
+      window.location.href = 'admin.html';
+    } catch (err) { showError(err.message); }
+  }
+</script>
+</body>
+</html>

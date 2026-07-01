@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(\\(Get-Item \"C:\\\\Users\\\\anoua\\\\Documents\"\\).Target; Get-Item \"C:\\\\Users\\\\anoua\\\\Documents\" -Force | Select-Object FullName, Attributes; Write-Host \"---\"; Get-Item \"C:\\\\Users\\\\anoua\\\\Documents\\\\Projets\" -Force | Select-Object FullName, Attributes; Write-Host \"---parent write test---\"; \"hi\" | Out-File \"C:\\\\Users\\\\anoua\\\\Documents\\\\Projets\\\\test2.txt\"; Get-Item \"C:\\\\Users\\\\anoua\\\\Documents\\\\Projets\\\\test2.txt\"; Remove-Item \"C:\\\\Users\\\\anoua\\\\Documents\\\\Projets\\\\test2.txt\" -Force -ErrorAction SilentlyContinue)"
+    ]
+  }
+}

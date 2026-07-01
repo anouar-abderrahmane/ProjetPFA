@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mon Dashboard — Tickets</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/components.css">
+</head>
+<body>
+
+<nav class="nav">
+  <span class="nav-brand">🎫 Tickets INTER KAM</span>
+  <div class="nav-user">
+    <span id="nav-username">Chargement…</span>
+    <button class="btn-logout" onclick="logout()">Déconnexion</button>
+  </div>
+</nav>
+
+<main class="page">
+  <div class="page-header">
+    <h1>Mes tickets</h1>
+    <a href="ticket-form.html" class="btn btn-primary">+ Nouveau ticket</a>
+  </div>
+
+  <!-- Statistiques rapides -->
+  <div class="stats-grid" id="stats-grid">
+    <div class="stat-card"><div class="stat-value" id="stat-total">—</div><div class="stat-label">Total</div></div>
+    <div class="stat-card"><div class="stat-value" id="stat-open">—</div><div class="stat-label">Ouverts</div></div>
+    <div class="stat-card"><div class="stat-value" id="stat-progress">—</div><div class="stat-label">En cours</div></div>
+    <div class="stat-card"><div class="stat-value" id="stat-resolved">—</div><div class="stat-label">Résolus</div></div>
+  </div>
+
+  <!-- Liste des tickets -->
+  <div class="card">
+    <div class="card-header">Mes demandes</div>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Titre</th><th>Priorité</th><th>Statut</th><th>Catégorie</th><th>Créé le</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tickets-body">
+          <tr><td colspan="7" style="text-align:center;padding:32px;color:#94a3b8">Chargement…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="../js/auth.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/utils.js"></script>
+<script>
+  if (!requireAuth()) throw new Error('Non authentifié');
+  if (isAdmin()) window.location.href = 'admin.html';
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    const user = getCurrentUser();
+    // Charger le profil complet pour afficher le nom
+    try {
+      const me = await api.get('/auth/me');
+      document.getElementById('nav-username').textContent = me.full_name;
+    } catch { /* silencieux */ }
+
+    loadTickets();
+  });
+
+  async function loadTickets() {
+    try {
+      const tickets = await api.get('/tickets/');
+      renderStats(tickets);
+      renderTable(tickets);
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  function renderStats(tickets) {
+    document.getElementById('stat-total').textContent    = tickets.length;
+    document.getElementById('stat-open').textContent     = tickets.filter(t => t.status === 'open').length;
+    document.getElementById('stat-progress').textContent = tickets.filter(t => t.status === 'in_progress').length;
+    document.getElementById('stat-resolved').textContent = tickets.filter(t => t.status === 'resolved').length;
+  }
+
+  function renderTable(tickets) {
+    const tbody = document.getElementById('tickets-body');
+    if (!tickets.length) {
+      tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">
+        <strong>Aucun ticket</strong><p>Cliquez sur "+ Nouveau ticket" pour soumettre votre première demande.</p>
+      </div></td></tr>`;
+      return;
+    }
+    tbody.innerHTML = tickets.map(t => `
+      <tr>
+        <td>#${t.id}</td>
+        <td><a href="ticket-detail.html?id=${t.id}">${escapeHtml(t.title)}</a></td>
+        <td>${priorityBadge(t.priority)}</td>
+        <td>${statusBadge(t.status)}</td>
+        <td>${escapeHtml(t.category || '—')}</td>
+        <td>${formatDate(t.created_at)}</td>
+        <td>
+          <a href="ticket-form.html?id=${t.id}" class="btn btn-outline btn-sm">Modifier</a>
+          <button class="btn btn-danger btn-sm" onclick="deleteTicket(${t.id}, '${escapeHtml(t.title)}')">Suppr.</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  async function deleteTicket(id, title) {
+    if (!confirm(`Supprimer le ticket "${title}" ?`)) return;
+    try {
+      await api.delete(`/tickets/${id}`);
+      showSuccess('Ticket supprimé.');
+      loadTickets();
+    } catch (err) { showError(err.message); }
+  }
+</script>
+</body>
+</html>

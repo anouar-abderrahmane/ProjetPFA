@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Gestion de Tickets — INTER KAM</title>
+</head>
+<body>
+  <p>Redirection en cours…</p>
+  <script>
+    const token = localStorage.getItem('ticket_token');
+    if (!token) {
+      window.location.href = 'pages/login.html';
+    } else {
+      try {
+        const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(b64));
+        if (payload.exp * 1000 < Date.now()) {
+          localStorage.removeItem('ticket_token');
+          window.location.href = 'pages/login.html';
+        } else if (payload.role === 'admin') {
+          window.location.href = 'pages/admin.html';
+        } else {
+          window.location.href = 'pages/dashboard.html';
+        }
+      } catch {
+        localStorage.removeItem('ticket_token');
+        window.location.href = 'pages/login.html';
+      }
+    }
+  </script>
+</body>
+</html>
